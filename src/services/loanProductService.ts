@@ -180,6 +180,10 @@ export async function getProductByCode(code: string) {
 }
 
 export async function createProduct(input: CreateProductInput) {
+  const existing = await LoanProduct.findOne({ productCode: input.productCode });
+  if (existing) {
+    throw new AppError("Product code already exists", 409);
+  }
   const product = await LoanProduct.create(input);
   return toProductResponse(product);
 }

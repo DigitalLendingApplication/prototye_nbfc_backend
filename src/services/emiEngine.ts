@@ -104,6 +104,95 @@ export function generateFlatRateSchedule(params: {
   return schedule;
 }
 
+export function generateBulletSchedule(params: {
+  principal: number;
+  annualRate: number;
+  tenureMonths: number;
+  firstEmiDate: Date;
+  method: InterestMethod;
+}): InstalmentRow[] {
+  const { principal, annualRate, tenureMonths, firstEmiDate, method } = params;
+  const monthlyRate = annualRate / 12 / 100;
+
+  let totalInterest: number;
+  if (
+    method === InterestMethod.FLAT_RATE ||
+    method === InterestMethod.SIMPLE_INTEREST
+  ) {
+    totalInterest = round2((principal * annualRate * (tenureMonths / 12)) / 100);
+  } else {
+    totalInterest = round2(principal * monthlyRate * tenureMonths);
+  }
+
+  const emiAmount = round2(principal + totalInterest);
+
+  return [
+    {
+      instalmentNo: 1,
+      dueDate: firstEmiDate,
+      emiAmount,
+      principalComponent: round2(principal),
+      interestComponent: totalInterest,
+      outstandingPrincipalAfter: 0,
+    },
+  ];
+}
+
+export function generateInterestOnlySchedule(params: {
+  principal: number;
+  annualRate: number;
+  tenureMonths: number;
+  firstEmiDate: Date;
+  method: InterestMethod;
+}): InstalmentRow[] {
+  const { principal, annualRate, tenureMonths, firstEmiDate, method } = params;
+  const monthlyRate = annualRate / 12 / 100;
+  const flatMonthlyInterest =
+    method === InterestMethod.FLAT_RATE || method === InterestMethod.SIMPLE_INTEREST
+      ? round2(
+          (principal * annualRate * (tenureMonths / 12)) / 100 / tenureMonths
+        )
+      : null;
+
+  const schedule: InstalmentRow[] = [];
+
+  for (let i = 1; i <= tenureMonths; i++) {
+    const interest =
+      flatMonthlyInterest ?? round2(principal * monthlyRate);
+    const isLast = i === tenureMonths;
+    const principalComponent = isLast ? round2(principal) : 0;
+    const emiAmount = round2(principalComponent + interest);
+
+    schedule.push({
+      instalmentNo: i,
+      dueDate: addMonths(firstEmiDate, i - 1),
+      emiAmount,
+      principalComponent,
+      interestComponent: interest,
+      outstandingPrincipalAfter: isLast ? 0 : round2(principal),
+    });
+  }
+
+  return schedule;
+}
+
+export function generateRepaymentSchedule(params: {
+  principal: number;
+  annualRate: number;
+  tenureMonths: number;
+  firstEmiDate: Date;
+  method: InterestMethod;
+  repaymentType: string;
+}): InstalmentRow[] {
+  if (params.repaymentType === "bullet") {
+    return generateBulletSchedule(params);
+  }
+  if (params.repaymentType === "interest_only") {
+    return generateInterestOnlySchedule(params);
+  }
+  return generateEmiSchedule(params);
+}
+
 export function generateEmiSchedule(params: {
   principal: number;
   annualRate: number;

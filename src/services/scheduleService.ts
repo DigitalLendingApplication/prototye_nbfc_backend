@@ -3,7 +3,7 @@ import { ILoanAccount, LoanAccount } from "../models/LoanAccount";
 import { LoanProduct } from "../models/LoanProduct";
 import { RepaymentSchedule } from "../models/RepaymentSchedule";
 import { RepaymentEntry } from "../models/RepaymentEntry";
-import { generateEmiSchedule, scheduleSummary } from "./emiEngine";
+import { generateRepaymentSchedule, scheduleSummary } from "./emiEngine";
 import { InstalmentStatus } from "../types/enums";
 import { PaginatedResponse } from "../types";
 import { calculateLateFee } from "../utils/chargeUtils";
@@ -13,15 +13,19 @@ export async function createScheduleForLoan(
   userId: string
 ) {
   if (!loan.firstEmiDate) {
-    throw new Error("First EMI date is required to generate schedule");
+    throw new Error("First repayment date is required to generate schedule");
   }
 
-  const rows = generateEmiSchedule({
+  const product = await LoanProduct.findById(loan.productId);
+  const repaymentType = product?.repaymentType ?? "emi_principal_interest";
+
+  const rows = generateRepaymentSchedule({
     principal: loan.sanctionedAmount,
     annualRate: loan.interestRate,
     tenureMonths: loan.tenureMonths,
     firstEmiDate: loan.firstEmiDate,
     method: loan.interestMethod,
+    repaymentType,
   });
 
   const summary = scheduleSummary(rows);
