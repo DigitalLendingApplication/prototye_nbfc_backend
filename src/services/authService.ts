@@ -58,7 +58,7 @@ export async function getMe(userId: string): Promise<AuthUser> {
   const user = await User.findById(userId);
 
   if (!user || !user.isActive) {
-    throw new AppError("User not found", 404);
+    throw new AppError("Invalid or expired token", 401);
   }
 
   return toAuthUser(user);
